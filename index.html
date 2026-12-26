@@ -1,220 +1,101 @@
-<!DOCTYPE html>
-<html lang="en">
-	<head>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Dog Chase</title>
-		<style>
-html, body, #canvas {
-	margin: 0;
-	padding: 0;
-	border: 0;
-}
-
-body {
-	color: white;
-	background-color: black;
-	overflow: hidden;
-	touch-action: none;
-}
-
-#canvas {
-	display: block;
-}
-
-#canvas:focus {
-	outline: none;
-}
-
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
-#status {
-	background-color: #242424;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
-
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-splash.show-image--false {
-	display: none;
-}
-
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
-
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
-
-#status-progress, #status-notice {
-	display: none;
-}
-
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
-
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
-		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
-<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-
-	</head>
-	<body>
-		<canvas id="canvas">
-			Your browser does not support the canvas tag.
-		</canvas>
-
-		<noscript>
-			Your browser does not support JavaScript.
-		</noscript>
-
-		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
-		</div>
-
-		<script src="index.js"></script>
-		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":35140,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
-
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
-
-	let initializing = true;
-	let statusMode = '';
-
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
-
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
-	}
-
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
-
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
-	}
-}());
-		</script>
-	</body>
-</html>
-
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dog Chase — Catch the Dog 5 Times!</title>
+<meta name="description" content="Dog Chase: a free browser game. Catch the dog 5 times in 60 seconds. Bones give +4s. Built with Godot, web version in JavaScript.">
+<style>
+html,body{margin:0;height:100%;background:#7ec850;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
+#wrap{height:100%;display:flex;flex-direction:column}
+#hud{background:#14532d;color:#fff;padding:10px 14px;font-weight:700;display:flex;gap:16px;flex-wrap:wrap;font-size:17px}
+canvas{flex:1;width:100%;display:block}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.45);color:#fff;text-align:center}
+#msg h1{font-size:44px;margin:0 0 8px}#msg button{font-size:20px;padding:12px 28px;border:0;border-radius:12px;background:#f59e0b;color:#111;font-weight:800;cursor:pointer}
+</style></head><body>
+<div id="wrap"><div id="hud"><span>🐶 Dog Chase</span><span id="score">Caught: 0/5</span><span id="time">Time: 60</span><span id="stam">Sprint: ready (Shift)</span></div>
+<canvas id="c"></canvas></div>
+<div id="msg"><h1 id="mt"></h1><p id="mp"></p><button onclick="reset()">Play again</button></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+let W,H,boy,dog,bones,caught,time,last,keys={},pointer=null,hearts=[],gotcha=0,over=false,stam=1;
+function resize(){W=cv.width=cv.clientWidth*devicePixelRatio;H=cv.height=cv.clientHeight*devicePixelRatio}
+addEventListener('resize',resize);
+function reset(){resize();boy={x:W/2,y:H*0.75,r:22*devicePixelRatio};dog={x:W/2,y:H*0.3,r:20*devicePixelRatio,vx:0,vy:0};
+bones=[];for(let i=0;i<3;i++)spawnBone();caught=0;time=60;hearts=[];gotcha=0;over=false;stam=1;
+document.getElementById('msg').style.display='none';last=performance.now();requestAnimationFrame(loop)}
+function spawnBone(){bones.push({x:40+Math.random()*(W-80),y:40+Math.random()*(H-80)})}
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key==='Shift')keys.shift=1;if((e.key==='r'||e.key==='R')&&over)reset()});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;if(e.key==='Shift')keys.shift=0});
+cv.addEventListener('pointerdown',e=>pointer=e);cv.addEventListener('pointermove',e=>{if(pointer)pointer=e});
+addEventListener('pointerup',()=>pointer=null);
+function loop(t){if(over)return;let dt=Math.min(.033,(t-last)/1000);last=t;time-=dt;
+if(time<=0){time=0;end(false)}
+let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+if(pointer){const r=cv.getBoundingClientRect();dx=(pointer.clientX-r.left)*devicePixelRatio-boy.x;dy=(pointer.clientY-r.top)*devicePixelRatio-boy.y;
+const m=Math.hypot(dx,dy);if(m<10){dx=dy=0}else{dx/=m;dy/=m}}
+const m=Math.hypot(dx,dy);let sp=300*devicePixelRatio;
+if(keys.shift&&stam>0&&m){sp*=1.7;stam=Math.max(0,stam-dt*.5)}else stam=Math.min(1,stam+dt*.25);
+if(m){boy.x+=dx/m*sp*dt;boy.y+=dy/m*sp*dt}
+boy.x=Math.max(boy.r,Math.min(W-boy.r,boy.x));boy.y=Math.max(boy.r,Math.min(H-boy.r,boy.y));
+// dog flees + jukes, faster each catch
+let fx=dog.x-boy.x,fy=dog.y-boy.y,fd=Math.hypot(fx,fy)||1;
+let dsp=(190+caught*28)*devicePixelRatio, juke=Math.sin(t/280)*.9;
+let ax=fx/fd-Math.sin(juke)*fy/fd, ay=fy/fd+Math.sin(juke)*fx/fd;
+if(fd>260*devicePixelRatio){ax*=.25;ay*=.25}
+dog.vx+=ax*dsp*dt*3;dog.vy+=ay*dsp*dt*3;
+let dv=Math.hypot(dog.vx,dog.vy);if(dv>dsp){dog.vx*=dsp/dv;dog.vy*=dsp/dv}
+dog.x+=dog.vx*dt;dog.y+=dog.vy*dt;
+if(dog.x<dog.r||dog.x>W-dog.r)dog.vx*=-1;if(dog.y<dog.r||dog.y>H-dog.r)dog.vy*=-1;
+dog.x=Math.max(dog.r,Math.min(W-dog.r,dog.x));dog.y=Math.max(dog.r,Math.min(H-dog.r,dog.y));
+bones=bones.filter(b=>{if(Math.hypot(b.x-boy.x,b.y-boy.y)<boy.r+16*devicePixelRatio){time+=4;spawnBone();return false}return true});
+if(fd<boy.r+dog.r){caught++;gotcha=1;for(let i=0;i<8;i++)hearts.push({x:dog.x,y:dog.y-20,vx:(Math.random()-.5)*120,vy:-80-Math.random()*80,l:1});
+dog.x=40+Math.random()*(W-80);dog.y=40+Math.random()*(H*.5);dog.vx=dog.vy=0;
+if(caught>=5){draw(t);end(true);return}}
+hearts=hearts.filter(h=>{h.x+=h.vx*dt;h.y+=h.vy*dt;h.l-=dt;return h.l>0});
+gotcha=Math.max(0,gotcha-dt);
+document.getElementById('score').textContent='Caught: '+caught+'/5';
+document.getElementById('time').textContent='Time: '+Math.ceil(time);
+document.getElementById('stam').textContent='Sprint: '+Math.round(stam*100)+'%';
+draw(t);requestAnimationFrame(loop)}
+function end(win){over=true;document.getElementById('mt').textContent=win?'🎉 YOU WIN!':'⏰ TIME UP!';
+document.getElementById('mp').textContent=win?'You caught the dog 5 times!':'You caught the dog '+caught+'/5 times.';
+document.getElementById('msg').style.display='flex'}
+function draw(t){const d=devicePixelRatio;
+// park
+x.fillStyle='#7ec850';x.fillRect(0,0,W,H);
+x.fillStyle='#8fd45e';for(let i=0;i<8;i++)x.fillRect(0,H*i/8,W,H/16);
+x.fillStyle='#e8d8a8';x.beginPath();x.ellipse(W/2,H/2,W*.42,H*.16,0,0,7);x.fill();
+// trees
+for(let i=0;i<10;i++){const tx=(i*197%(W/d))*d,ty=(i*131%(H/d))*d;
+x.fillStyle='#7a4a21';x.fillRect(tx-4*d,ty,8*d,26*d);
+x.fillStyle='#2e7d32';x.beginPath();x.arc(tx,ty-14*d,24*d,0,7);x.fill()}
+// bones
+x.font=(26*d)+'px serif';x.textAlign='center';bones.forEach(b=>x.fillText('🦴',b.x,b.y));
+// dog
+const wag=Math.sin(t/90)*.5;
+x.save();x.translate(dog.x,dog.y);x.scale(dog.vx<0?-1:1,1);
+x.strokeStyle='#8d5a2b';x.lineWidth=6*d;x.beginPath();x.moveTo(-18*d,0);x.lineTo(-30*d,-14*d+wag*8*d);x.stroke();
+x.fillStyle='#c98a4b';x.beginPath();x.ellipse(0,0,24*d,15*d,0,0,7);x.fill();
+x.beginPath();x.arc(24*d,-10*d,13*d,0,7);x.fill();
+x.fillStyle='#8d5a2b';x.beginPath();x.ellipse(18*d,-20*d,6*d,11*d,.5,0,7);x.fill();
+x.fillStyle='#111';x.beginPath();x.arc(28*d,-12*d,2.5*d,0,7);x.arc(36*d,-8*d,3*d,0,7);x.fill();
+x.strokeStyle='#a06a35';x.lineWidth=6*d;const lp=Math.sin(t/70)*8*d;
+x.beginPath();x.moveTo(-14*d,12*d);x.lineTo(-14*d+lp,24*d);x.moveTo(14*d,12*d);x.lineTo(14*d-lp,24*d);x.stroke();
+x.restore();
+// boy
+x.save();x.translate(boy.x,boy.y);
+x.strokeStyle='#1d4ed8';x.lineWidth=8*d;const bp=Math.sin(t/80)*10*d;
+x.beginPath();x.moveTo(0,10*d);x.lineTo(-8*d+bp,30*d);x.moveTo(0,10*d);x.lineTo(8*d-bp,30*d);x.stroke();
+x.fillStyle='#ef4444';x.beginPath();x.ellipse(0,0,13*d,17*d,0,0,7);x.fill();
+x.strokeStyle='#f2c49b';x.lineWidth=6*d;
+x.beginPath();x.moveTo(-10*d,-4*d);x.lineTo(-22*d,-4*d-bp);x.moveTo(10*d,-4*d);x.lineTo(22*d,-4*d+bp);x.stroke();
+x.fillStyle='#f2c49b';x.beginPath();x.arc(0,-26*d,12*d,0,7);x.fill();
+x.fillStyle='#3b2a1a';x.beginPath();x.arc(0,-31*d,12*d,Math.PI,0);x.fill();
+x.restore();
+// hearts + gotcha
+x.font=(22*d)+'px serif';hearts.forEach(h=>x.fillText('❤️',h.x,h.y));
+if(gotcha>0){x.fillStyle='#fff';x.strokeStyle='#14532d';x.lineWidth=5*d;x.font='900 '+(44*d)+'px system-ui';
+x.strokeText('GOTCHA!',W/2,H*.22);x.fillText('GOTCHA!',W/2,H*.22)}
+x.fillStyle='rgba(0,0,0,.55)';x.font=(15*d)+'px system-ui';
+x.fillText('WASD / arrows / hold touch to run · Shift = sprint · bones +4s',W/2,H-14*d)}
+reset();
+</script></body></html>
